@@ -50,6 +50,16 @@ export class WebAdapter implements PlatformAdapter {
     };
   }
 
+  /**
+   * 是否有触摸输入。
+   * 桌面浏览器（无触摸屏）返回 false，游戏因此不创建虚拟摇杆，只保留键盘。
+   * 调试用：URL 带 ?joystick=1 可强制启用，方便在桌面上用鼠标验证摇杆。
+   */
+  hasTouchInput(): boolean {
+    if (new URLSearchParams(window.location.search).has('joystick')) return true;
+    return navigator.maxTouchPoints > 0 || 'ontouchstart' in window;
+  }
+
   saveData(key: string, value: unknown): boolean {
     try {
       window.localStorage.setItem(key, JSON.stringify(value));

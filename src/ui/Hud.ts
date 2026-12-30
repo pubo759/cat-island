@@ -36,7 +36,12 @@ export class Hud {
     });
     info.setAlpha(0.75);
 
-    const hint = scene.add.text(0, 0, 'WASD / 方向键移动 · 手机使用左下摇杆', {
+    // 桌面端隐藏摇杆，提示键位；触摸端提示悬浮摇杆的操作方式
+    const hintText = platform.hasTouchInput()
+      ? '按住屏幕任意位置拖动移动，松开即停'
+      : 'WASD / 方向键移动';
+
+    const hint = scene.add.text(0, 0, hintText, {
       fontFamily: 'system-ui, -apple-system, sans-serif',
       fontSize: '16px',
       color: HEX_CREAM

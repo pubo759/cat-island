@@ -11,11 +11,11 @@ export interface MoveVector {
  * 输入管理：把键盘与虚拟摇杆统一成"移动方向"。
  *
  * 游戏逻辑只拿到一个归一化向量，不关心输入来自键盘还是触摸。
- * 第二阶段起手机端由左下角摇杆控制，桌面端保留 WASD / 方向键；
- * 原先"点击地图走过去"的方式已移除，避免与摇杆抢触点。
+ * 触摸设备（手机）用悬浮摇杆：手指按下屏幕的位置即摇杆位置；
+ * 桌面端不创建摇杆，只保留 WASD / 方向键。
  */
 export class InputManager {
-  private readonly joystick: VirtualJoystick;
+  private readonly joystick: VirtualJoystick | null;
   private readonly cursors: Phaser.Types.Input.Keyboard.CursorKeys | null;
   private readonly keys: {
     up: Phaser.Input.Keyboard.Key;
@@ -28,7 +28,8 @@ export class InputManager {
   private readonly moveVector: MoveVector = { x: 0, y: 0 };
 
   constructor(scene: Phaser.Scene, platform: PlatformAdapter) {
-    this.joystick = new VirtualJoystick(scene, platform);
+    // 桌面浏览器没有触摸输入，不创建摇杆，避免挡住画面
+    this.joystick = platform.hasTouchInput() ? new VirtualJoystick(scene) : null;
 
     const keyboard = scene.input.keyboard;
     if (keyboard) {
@@ -72,13 +73,16 @@ export class InputManager {
       return out;
     }
 
-    const stick = this.joystick.getVector();
-    out.x = stick.x;
-    out.y = stick.y;
+    const joystick = this.joystick;
+    if (joystick) {
+      const stick = joystick.getVector();
+      out.x = stick.x;
+      out.y = stick.y;
+    }
     return out;
   }
 
   destroy(): void {
-    this.joystick.destroy();
+    this.joystick?.destroy();
   }
 }

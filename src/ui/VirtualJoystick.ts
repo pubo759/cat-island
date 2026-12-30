@@ -1,5 +1,4 @@
 import Phaser from 'phaser';
-import type { PlatformAdapter } from '../platform/PlatformAdapter';
 import type { MoveVector } from '../input/InputManager';
 import { Palette } from '../config/GameConfig';
 
@@ -11,25 +10,22 @@ const KNOB_RADIUS = 40;
 const MAX_TRAVEL = BASE_RADIUS - KNOB_RADIUS;
 /** 死区：归一化位移小于该值视为未推动，避免手指抖动导致角色乱走 */
 const DEAD_ZONE = 0.2;
-/** 与屏幕边缘（安全区）之间的距离 */
-const EDGE_PADDING = 20;
 
 /**
- * 屏幕左下角的虚拟摇杆。
+ * 悬浮虚拟摇杆（仅触摸设备启用）。
  *
- * 所有元素都挂在 scrollFactor = 0 的容器里，因此固定在屏幕坐标，
- * 不随相机滚动；判定也用 pointer.x / pointer.y（画布坐标），
- * 与相机位置无关。
+ * 平时完全隐藏；手指按下时，摇杆立刻出现在按下的位置，
+ * 拖动方向即移动方向，松手后立即归零并隐藏。
  *
- * 多点触控：只有第一根按在底盘上的手指被"占用"，后续手指不影响摇杆；
- * 摇杆也不会影响其它触点（本作已取消点击地图移动）。
+ * 所有元素都挂在 scrollFactor = 0 的容器里，固定在屏幕坐标，不随相机滚动；
+ * 判定用 pointer.x / pointer.y（画布坐标），与相机位置无关。
+ *
+ * 多点触控：只有第一根手指被"占用"，后续手指不会抢走摇杆。
  */
 export class VirtualJoystick {
   private readonly scene: Phaser.Scene;
-  private readonly platform: PlatformAdapter;
   private readonly layer: Phaser.GameObjects.Container;
   private readonly knob: Phaser.GameObjects.Arc;
-  private readonly hitArea: Phaser.GameObjects.Zone;
 
   /** 对外输出的单位向量，复用一个对象，避免每帧产生垃圾 */
   private readonly output: MoveVector = { x: 0, y: 0 };
@@ -38,12 +34,11 @@ export class VirtualJoystick {
   private centerX = 0;
   private centerY = 0;
 
-  constructor(scene: Phaser.Scene, platform: PlatformAdapter) {
+  constructor(scene: Phaser.Scene) {
     this.scene = scene;
-    this.platform = platform;
 
     const base = scene.add
-      .circle(0, 0, BASE_RADIUS, Palette.cream, 0.14)
+      .circle(0, 0, BASE_RADIUS, Palette.cream, 0.16)
       .setStrokeStyle(2, Palette.cream, 0.34);
     this.knob = scene.add
       .circle(0, 0, KNOB_RADIUS, Palette.cream, 0.5)
@@ -52,24 +47,16 @@ export class VirtualJoystick {
     this.layer = scene.add.container(0, 0, [base, this.knob]);
     this.layer.setScrollFactor(0);
     this.layer.setDepth(9000);
+    // 默认隐藏，等手指按下才出现
+    this.layer.setVisible(false);
 
-    // 命中区单独用 Zone：默认触摸指针只有 1 个，这里补到 3 个，
-    // 保证摇杆不会和其它手指互相抢占（场景重启时不再重复追加）
+    // 默认触摸指针只有 1 个，这里补到 3 个，保证摇杆不会和其它手指互相抢占
     const missingPointers = 3 - scene.input.manager.pointers.length;
     if (missingPointers > 0) scene.input.addPointer(missingPointers);
-    this.hitArea = scene.add.zone(0, 0, BASE_RADIUS * 2, BASE_RADIUS * 2);
-    this.hitArea.setScrollFactor(0);
-    this.hitArea.setInteractive(
-      new Phaser.Geom.Circle(BASE_RADIUS, BASE_RADIUS, BASE_RADIUS),
-      Phaser.Geom.Circle.Contains
-    );
 
-    this.hitArea.on('pointerdown', this.onPress, this);
+    scene.input.on('pointerdown', this.onPress, this);
     scene.input.on('pointermove', this.onDrag, this);
     scene.input.on('pointerup', this.onRelease, this);
-    scene.scale.on('resize', this.layout, this);
-
-    this.layout();
   }
 
   /**
@@ -79,16 +66,24 @@ export class VirtualJoystick {
    */
   getVector(): MoveVector {
     if (this.activePointerId !== null && !this.isPointerDown(this.activePointerId)) {
-      this.reset();
+      this.release();
     }
     return this.output;
   }
 
+  /** 按下：摇杆出现在手指位置，圆帽先回中心 */
   private onPress(pointer: Phaser.Input.Pointer): void {
-    // 已被其它手指占用时不响应，避免两根手指争夺摇杆
+    // 已被其它手指占用时不响应
     if (this.activePointerId !== null) return;
+
     this.activePointerId = pointer.id;
-    this.updateFromPointer(pointer);
+    this.centerX = pointer.x;
+    this.centerY = pointer.y;
+    this.knob.setPosition(0, 0);
+    this.output.x = 0;
+    this.output.y = 0;
+    this.layer.setPosition(this.centerX, this.centerY);
+    this.layer.setVisible(true);
   }
 
   private onDrag(pointer: Phaser.Input.Pointer): void {
@@ -98,7 +93,7 @@ export class VirtualJoystick {
 
   private onRelease(pointer: Phaser.Input.Pointer): void {
     if (pointer.id !== this.activePointerId) return;
-    this.reset();
+    this.release();
   }
 
   /** 手指位置 -> 圆帽位置 + 归一化方向 */
@@ -108,7 +103,9 @@ export class VirtualJoystick {
     const distance = Math.hypot(dx, dy);
 
     if (distance < 0.0001) {
-      this.reset();
+      this.knob.setPosition(0, 0);
+      this.output.x = 0;
+      this.output.y = 0;
       return;
     }
 
@@ -129,11 +126,13 @@ export class VirtualJoystick {
     this.output.y = ny;
   }
 
-  private reset(): void {
+  /** 松手：方向归零并隐藏，猫咪当帧停止 */
+  private release(): void {
     this.activePointerId = null;
     this.knob.setPosition(0, 0);
     this.output.x = 0;
     this.output.y = 0;
+    this.layer.setVisible(false);
   }
 
   private isPointerDown(id: number): boolean {
@@ -144,37 +143,10 @@ export class VirtualJoystick {
     return false;
   }
 
-  /**
-   * 安全区换算：平台给的是 CSS 像素，除以显示缩放才能落到设计分辨率坐标。
-   * 旋转屏幕或浏览器工具栏收起时会触发 resize，需要重新摆位。
-   * 设计宽度随屏幕比例变化，因此尺寸一律读运行时的 scale。
-   */
-  private layout(): void {
-    const scale = this.scene.scale;
-    const displayScaleX = scale.displayScale.x;
-    const scaleToDesign = displayScaleX > 0 ? 1 / displayScaleX : 1;
-    const safe = this.platform.getSafeArea();
-
-    // 安全区换算后限制上限，防止极端 inset 把摇杆挤到屏幕中间
-    const leftInset = Math.min(Math.max(safe.left * scaleToDesign, 0), scale.width * 0.15);
-    const bottomInset = Math.min(Math.max(safe.bottom * scaleToDesign, 0), scale.height * 0.2);
-
-    this.centerX = leftInset + EDGE_PADDING + BASE_RADIUS;
-    this.centerY = scale.height - bottomInset - EDGE_PADDING - BASE_RADIUS;
-
-    this.layer.setPosition(this.centerX, this.centerY);
-    this.hitArea.setPosition(this.centerX, this.centerY);
-
-    // 拖动中改变布局（旋转）会让手指与圆帽错位，直接归零更安全
-    if (this.activePointerId !== null) this.reset();
-  }
-
   destroy(): void {
-    this.scene.scale.off('resize', this.layout, this);
+    this.scene.input.off('pointerdown', this.onPress, this);
     this.scene.input.off('pointermove', this.onDrag, this);
     this.scene.input.off('pointerup', this.onRelease, this);
-    this.hitArea.off('pointerdown', this.onPress, this);
-    this.hitArea.destroy();
     this.layer.destroy(true);
   }
 }
