@@ -1,36 +1,40 @@
 import Phaser from 'phaser';
-import { TextureKeys } from '../config/Assets';
-import { CAT_SPEED } from '../config/GameConfig';
 import type { MoveVector } from '../input/InputManager';
+import { CatModel } from './CatModel';
+import { CatView } from './CatView';
 
 /**
  * 玩家角色（小猫）。
  *
- * 只负责自身表现与移动，不读取输入、不操作相机，
- * 这样角色逻辑可以在不同场景中复用。
+ * 门面类：对外 API 与拆层前完全一致（sprite / x / y / direction / move），
+ * 场景与相机不需要任何改动。内部拆成两层：
+ * - CatView：长什么样（贴图、翻转、绘制顺序）
+ * - CatModel：在哪、朝哪边（位置、朝向、边界夹取）
+ *
+ * 这样后续把静态贴图换成四方向帧动画、或把移动换成寻路时，
+ * 只需替换对应的一层。
  */
 export class Cat {
   readonly sprite: Phaser.GameObjects.Image;
-  private facing: 1 | -1 = 1;
+  private readonly view: CatView;
+  private readonly model: CatModel;
 
   constructor(scene: Phaser.Scene, x: number, y: number, facing: 1 | -1 = 1) {
-    this.sprite = scene.add.image(x, y, TextureKeys.CAT);
-    // 原点放在脚底偏下，让角色"站在"坐标点上，遮挡排序也按脚底算
-    this.sprite.setOrigin(0.5, 0.82);
-    this.applyFacing(facing);
-    this.syncDepth();
+    this.view = new CatView(scene, x, y, facing);
+    this.sprite = this.view.sprite;
+    this.model = new CatModel(x, y, facing, this.view.footprint);
   }
 
   get x(): number {
-    return this.sprite.x;
+    return this.model.x;
   }
 
   get y(): number {
-    return this.sprite.y;
+    return this.model.y;
   }
 
   get direction(): 1 | -1 {
-    return this.facing;
+    return this.model.facing;
   }
 
   /**
@@ -42,30 +46,7 @@ export class Cat {
   move(dir: MoveVector, dtSeconds: number, bounds: Phaser.Geom.Rectangle): void {
     if (dir.x === 0 && dir.y === 0) return;
 
-    const nextX = this.sprite.x + dir.x * CAT_SPEED * dtSeconds;
-    const nextY = this.sprite.y + dir.y * CAT_SPEED * dtSeconds;
-
-    // 留出角色半身的边距，避免半个身子卡在世界外
-    const marginX = this.sprite.displayWidth * 0.3;
-    const marginY = this.sprite.displayHeight * 0.3;
-
-    this.sprite.x = Phaser.Math.Clamp(nextX, bounds.left + marginX, bounds.right - marginX);
-    this.sprite.y = Phaser.Math.Clamp(nextY, bounds.top + marginY, bounds.bottom - marginY);
-
-    if (dir.x > 0.01) this.applyFacing(1);
-    else if (dir.x < -0.01) this.applyFacing(-1);
-
-    this.syncDepth();
-  }
-
-  private applyFacing(facing: 1 | -1): void {
-    this.facing = facing;
-    // 纹理默认朝右，朝左时水平翻转
-    this.sprite.setFlipX(facing === -1);
-  }
-
-  /** 俯视角常用做法：按 y 值决定绘制顺序，实现前后遮挡 */
-  private syncDepth(): void {
-    this.sprite.setDepth(this.sprite.y);
+    this.model.move(dir, dtSeconds, bounds);
+    this.view.sync(this.model);
   }
 }
