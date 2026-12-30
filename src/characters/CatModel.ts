@@ -1,4 +1,5 @@
 import { CAT_SPEED } from '../config/GameConfig';
+import type { CatDirection } from './CatManifest';
 
 /** 世界边界。只取四个边值，因此 Phaser.Geom.Rectangle 可直接传入。 */
 export interface CatBounds {
@@ -29,6 +30,7 @@ export class CatModel implements CatPose {
   private _x: number;
   private _y: number;
   private _facing: 1 | -1;
+  private _direction: CatDirection;
 
   /** 移动时留出的边距（世界像素），由角色的脚印尺寸决定 */
   private readonly marginX: number;
@@ -40,11 +42,13 @@ export class CatModel implements CatPose {
     y: number,
     facing: 1 | -1,
     footprint: { x: number; y: number },
+    direction: CatDirection = 'down',
     speed: number = CAT_SPEED
   ) {
     this._x = x;
     this._y = y;
     this._facing = facing;
+    this._direction = direction;
     this.marginX = footprint.x;
     this.marginY = footprint.y;
     this.speed = speed;
@@ -62,6 +66,11 @@ export class CatModel implements CatPose {
     return this._facing;
   }
 
+  /** 四方向朝向，用于选择图集里对应的方向行 */
+  get direction(): CatDirection {
+    return this._direction;
+  }
+
   /**
    * 按方向向量移动一帧，并夹取在世界边界内。
    * @param dir 归一化方向，零向量表示静止
@@ -76,6 +85,10 @@ export class CatModel implements CatPose {
 
     if (dir.x > FACING_THRESHOLD) this._facing = 1;
     else if (dir.x < -FACING_THRESHOLD) this._facing = -1;
+
+    // 以位移较大的轴决定朝向：横向优先，避免斜向移动时方向反复跳变
+    if (Math.abs(dir.x) > Math.abs(dir.y)) this._direction = dir.x > 0 ? 'right' : 'left';
+    else this._direction = dir.y > 0 ? 'down' : 'up';
   }
 }
 

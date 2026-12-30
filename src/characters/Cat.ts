@@ -2,27 +2,33 @@ import Phaser from 'phaser';
 import type { MoveVector } from '../input/InputManager';
 import { CatModel } from './CatModel';
 import { CatView } from './CatView';
+import { registerCatAnimations } from './CatAnimations';
+import { readCatManifest, type CatDirection } from './CatManifest';
 
 /**
  * 玩家角色（小猫）。
  *
- * 门面类：对外 API 与拆层前完全一致（sprite / x / y / direction / move），
- * 场景与相机不需要任何改动。内部拆成两层：
- * - CatView：长什么样（贴图、翻转、绘制顺序）
+ * 门面类：对外 API 与拆层前一致（sprite / x / y / direction / move），
+ * 场景与相机不需要任何改动。内部三层：
+ * - CatManifest：角色包数据（帧规格、动画表、锚点、脚印）
  * - CatModel：在哪、朝哪边（位置、朝向、边界夹取）
- *
- * 这样后续把静态贴图换成四方向帧动画、或把移动换成寻路时，
- * 只需替换对应的一层。
+ * - CatView：长什么样（图集帧、动画、绘制顺序）
  */
 export class Cat {
-  readonly sprite: Phaser.GameObjects.Image;
+  readonly sprite: Phaser.GameObjects.Sprite;
   private readonly view: CatView;
   private readonly model: CatModel;
 
   constructor(scene: Phaser.Scene, x: number, y: number, facing: 1 | -1 = 1) {
-    this.view = new CatView(scene, x, y, facing);
+    const manifest = readCatManifest(scene);
+    if (manifest) registerCatAnimations(scene, manifest);
+
+    // 存档只记左右朝向，出生时按左右落到四方向之一
+    const direction: CatDirection = facing === -1 ? 'left' : 'right';
+
+    this.view = new CatView(scene, x, y, direction, manifest);
     this.sprite = this.view.sprite;
-    this.model = new CatModel(x, y, facing, this.view.footprint);
+    this.model = new CatModel(x, y, facing, this.view.footprint, direction);
   }
 
   get x(): number {
@@ -39,14 +45,19 @@ export class Cat {
 
   /**
    * 按方向向量移动，并限制在世界边界内。
-   * @param dir 归一化方向，零向量表示静止
+   * 零向量表示停在原地，此时只切换回待机动画，不改位置。
+   * @param dir 归一化方向
    * @param dtSeconds 帧间隔（秒）
    * @param bounds 世界边界
    */
   move(dir: MoveVector, dtSeconds: number, bounds: Phaser.Geom.Rectangle): void {
-    if (dir.x === 0 && dir.y === 0) return;
+    const moving = dir.x !== 0 || dir.y !== 0;
 
-    this.model.move(dir, dtSeconds, bounds);
-    this.view.sync(this.model);
+    if (moving) {
+      this.model.move(dir, dtSeconds, bounds);
+      this.view.sync(this.model);
+    }
+
+    this.view.setMotion(moving, this.model.direction);
   }
 }

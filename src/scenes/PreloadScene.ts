@@ -1,13 +1,16 @@
 import Phaser from 'phaser';
 import { SceneKeys, Palette } from '../config/GameConfig';
-import { AssetPaths } from '../config/Assets';
+import { AssetPaths, CatAssets, TextureKeys } from '../config/Assets';
+import { readCatManifest } from '../characters/CatManifest';
 
 /**
  * 预加载场景。
  *
- * 本阶段 AssetPaths 为空，所以这里会直接跳到主场景。
- * 保留该场景是为了后续加入真实美术资源时不用改流程：
- * 只需在 config/Assets.ts 登记路径，加载与进度条逻辑已经就位。
+ * 两件事：
+ * 1. 按 BootScene 取到的角色包 manifest 切图集（帧规格完全由数据决定）
+ * 2. 加载 AssetPaths 里登记的其他散图
+ *
+ * 两者都没有时直接进主场景，不显示空进度条。
  */
 export class PreloadScene extends Phaser.Scene {
   constructor() {
@@ -15,8 +18,10 @@ export class PreloadScene extends Phaser.Scene {
   }
 
   preload(): void {
+    const manifest = readCatManifest(this);
     const entries = Object.entries(AssetPaths);
-    if (entries.length === 0) {
+
+    if (!manifest && entries.length === 0) {
       // 没有任何外部资源，不走进度条，避免出现一闪而过的空框
       return;
     }
@@ -46,6 +51,15 @@ export class PreloadScene extends Phaser.Scene {
     this.load.on('progress', (value: number) => {
       bar.width = barWidth * value;
     });
+
+    if (manifest) {
+      // 图集与 manifest 同目录，目录名由 manifestPath 推导，避免两处各写一遍
+      const dir = CatAssets.manifestPath.slice(0, CatAssets.manifestPath.lastIndexOf('/') + 1);
+      this.load.spritesheet(TextureKeys.CAT_ATLAS, dir + manifest.image, {
+        frameWidth: manifest.frame.width,
+        frameHeight: manifest.frame.height
+      });
+    }
 
     entries.forEach(([key, path]) => {
       this.load.image(key, path);

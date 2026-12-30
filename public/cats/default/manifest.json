@@ -1,0 +1,25 @@
+{
+  "id": "default",
+  "version": 1,
+  "image": "atlas.png",
+  "frame": {
+    "width": 96,
+    "height": 96,
+    "columns": 12,
+    "rows": 4
+  },
+  "anchor": {
+    "x": 0.5,
+    "y": 0.8333
+  },
+  "footprint": {
+    "x": 21.6,
+    "y": 22.8
+  },
+  "scale": 1,
+  "directions": ["down", "up", "left", "right"],
+  "animations": {
+    "idle": { "start": 0, "count": 4, "frameRate": 6, "repeat": -1 },
+    "walk": { "start": 4, "count": 8, "frameRate": 12, "repeat": -1 }
+  }
+}

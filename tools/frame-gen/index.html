@@ -215,22 +215,24 @@
         const sway = Math.sin(t) * 4;
         const f = GROUND_Y + bob;
 
+        // 尾巴从身体右侧翘起，画在最底层，避免盖住头部
+        line(ctx, [[54, f - 10], [74 + sway, f - 24], [76 + sway, f - 46]], C.furDark, 7);
+
         // 后腿
         ellipse(ctx, 38, f - 7, 8, 7.5, C.furDeep);
         ellipse(ctx, 58, f - 7, 8, 7.5, C.furDeep);
         // 身体
         ellipse(ctx, 48, f - 19, 22, 14, C.fur);
 
-        // 耳朵（背面看到的是耳朵外侧，无内耳颜色）
+        // 耳朵（背面看到的是耳朵外侧：与头部同色，只用深色内缘勾出轮廓）
         const hy = f - 40;
-        triangle(ctx, [[32, hy - 5], [30, hy - 22], [45, hy - 11]], C.furDark);
-        triangle(ctx, [[64, hy - 5], [66, hy - 22], [51, hy - 11]], C.furDark);
+        triangle(ctx, [[32, hy - 5], [30, hy - 22], [45, hy - 11]], C.fur);
+        triangle(ctx, [[64, hy - 5], [66, hy - 22], [51, hy - 11]], C.fur);
+        triangle(ctx, [[34, hy - 8], [34, hy - 17], [42, hy - 11]], C.furDeep);
+        triangle(ctx, [[62, hy - 8], [62, hy - 17], [54, hy - 11]], C.furDeep);
 
         // 头
         circle(ctx, 48, hy, 16.5, C.fur);
-
-        // 尾巴竖在身体中间，压在头和身体之上
-        line(ctx, [[48, f - 14], [50 + sway, f - 34], [46 + sway * 1.5, f - 52]], C.furDark, 7);
       }
 
       /** 渲染单个格子 */

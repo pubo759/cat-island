@@ -12,14 +12,29 @@ export const TextureKeys = {
   FLOWER_PINK: 'tex.flowerPink',
   FLOWER_YELLOW: 'tex.flowerYellow',
   ROCK: 'tex.rock',
-  CAT: 'tex.cat'
+  CAT: 'tex.cat',
+  /** 角色包图集（离线烘焙产物），帧布局由 manifest 描述 */
+  CAT_ATLAS: 'tex.catAtlas'
 } as const;
 
 export type TextureKey = (typeof TextureKeys)[keyof typeof TextureKeys];
 
 /**
+ * 角色包资源。
+ *
+ * 路径一律写成相对页面的路径：dev 下是 `/`，GitHub Pages 下是 `/cat-island/`，
+ * 两种情况都能被浏览器正确解析，不需要依赖构建时的 base。
+ * 角色包结构固定为 <atlasDir>manifest.json + 图集图片，新增角色只需换目录。
+ */
+export const CatAssets = {
+  /** manifest 在缓存里的键名 */
+  manifestKey: 'cat.manifest',
+  manifestPath: 'cats/default/manifest.json'
+} as const;
+
+/**
  * 外部资源清单：纹理键 -> 文件路径。
- * 本阶段为空对象，PreloadScene 会跳过加载直接进入游戏。
+ * 角色包不走这里（由 CatAssets 单独管理），其余散图仍在此登记。
  */
 export const AssetPaths: Record<string, string> = {};
 

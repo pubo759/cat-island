@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { SceneKeys, Palette } from '../config/GameConfig';
-import { TextureKeys } from '../config/Assets';
+import { CatAssets, TextureKeys } from '../config/Assets';
 
 /** 草地瓦片边长，贴图可平铺无缝 */
 const GRASS_TILE = 64;
@@ -15,6 +15,14 @@ const GRASS_TILE = 64;
 export class BootScene extends Phaser.Scene {
   constructor() {
     super(SceneKeys.BOOT);
+  }
+
+  /**
+   * 先取角色包清单。
+   * PreloadScene 需要按 manifest 里的帧规格去切图集，所以这一步必须在它之前完成。
+   */
+  preload(): void {
+    this.load.json(CatAssets.manifestKey, CatAssets.manifestPath);
   }
 
   create(): void {
