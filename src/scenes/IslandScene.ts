@@ -39,7 +39,7 @@ export class IslandScene extends Phaser.Scene {
 
     this.cameraController.follow(this.cat.sprite);
 
-    this.inputManager = new InputManager(this);
+    this.inputManager = new InputManager(this, manager.platform);
 
     this.hud = new Hud(this, manager.platform);
     const screen = manager.platform.getScreenInfo();
@@ -62,7 +62,7 @@ export class IslandScene extends Phaser.Scene {
   update(_time: number, delta: number): void {
     // 限制单帧步长，切后台回来或卡顿时角色不会瞬移
     const dtSeconds = Math.min(delta, 50) / 1000;
-    const dir = this.inputManager.getMoveVector(this.cat.x, this.cat.y);
+    const dir = this.inputManager.getMoveVector();
     this.cat.move(dir, dtSeconds, this.island.bounds);
   }
 

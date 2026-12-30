@@ -3,12 +3,16 @@
  * 数值集中定义，避免散落在各处的魔法数字。
  */
 
-/** 设计分辨率：竖屏，兼顾手机与桌面浏览器 */
-export const DESIGN_WIDTH = 720;
-export const DESIGN_HEIGHT = 1280;
+/** 设计分辨率：横屏，兼顾手机横屏与桌面浏览器 */
+export const DESIGN_WIDTH = 1280;
+export const DESIGN_HEIGHT = 720;
 
-/** 世界尺寸（世界坐标单位与设计像素一致） */
-export const WORLD_WIDTH = 1600;
+/**
+ * 世界尺寸（世界坐标单位与设计像素一致）。
+ * 横向加宽到 2400：横屏视野宽 1280，若世界仍为 1600 宽则镜头几乎没有左右行程，
+ * 看不到"跟随"效果，也会显得地图过小。
+ */
+export const WORLD_WIDTH = 2400;
 export const WORLD_HEIGHT = 1600;
 
 /** 场景键 */

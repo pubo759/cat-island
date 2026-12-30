@@ -38,7 +38,8 @@ export class Island {
     };
 
     const kinds = [TextureKeys.FLOWER_PINK, TextureKeys.FLOWER_YELLOW, TextureKeys.ROCK];
-    const count = 90;
+    // 数量按世界面积等比放大，地图横向加宽后草地密度保持不变
+    const count = 135;
 
     for (let i = 0; i < count; i++) {
       const key = kinds[Math.floor(rand() * kinds.length)];

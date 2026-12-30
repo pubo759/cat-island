@@ -33,10 +33,58 @@
       #game-root canvas {
         display: block;
       }
+      /*
+       * 竖屏旋转提示。
+       * 只用 CSS 媒体查询判定：竖屏 + 触摸设备（pointer: coarse）才显示，
+       * 这样桌面浏览器把窗口拖窄也不会出现提示。
+       * 不尝试 lock 横屏（浏览器基本只允许全屏时锁定），直接提示用户旋转。
+       */
+      #rotate-hint {
+        position: fixed;
+        inset: 0;
+        z-index: 10;
+        display: none;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 14px;
+        padding: 16px;
+        padding-top: max(16px, env(safe-area-inset-top));
+        padding-bottom: max(16px, env(safe-area-inset-bottom));
+        background: #2b3a32;
+        color: #fff6e5;
+        font-family: system-ui, -apple-system, sans-serif;
+        text-align: center;
+      }
+      #rotate-hint .phone {
+        width: 44px;
+        height: 74px;
+        border: 3px solid rgba(255, 246, 229, 0.8);
+        border-radius: 10px;
+        transform: rotate(90deg);
+      }
+      #rotate-hint .title {
+        font-size: 17px;
+        letter-spacing: 0.5px;
+      }
+      #rotate-hint .sub {
+        font-size: 12px;
+        opacity: 0.6;
+      }
+      @media (orientation: portrait) and (pointer: coarse) {
+        #rotate-hint {
+          display: flex;
+        }
+      }
     </style>
   </head>
   <body>
     <div id="game-root"></div>
+    <div id="rotate-hint">
+      <div class="phone"></div>
+      <p class="title">请横屏体验猫咪小岛</p>
+      <p class="sub">Rotate your device to landscape</p>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

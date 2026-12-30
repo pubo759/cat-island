@@ -5,10 +5,10 @@ import { DESIGN_HEIGHT, DESIGN_WIDTH, Palette } from '../config/GameConfig';
 const HEX_CREAM = Phaser.Display.Color.IntegerToColor(Palette.cream).rgba;
 
 /**
- * 抬头显示。
+ * 抬头显示（横屏版式）。
  *
  * 固定在相机上（scrollFactor 0），并根据平台安全区做内缩，
- * 保证刘海屏和底部横条不会挡住文字。
+ * 保证刘海屏和底部手势条不会挡住文字；摇杆在左下角，HUD 文字避开该区域。
  */
 export class Hud {
   private readonly scene: Phaser.Scene;
@@ -24,24 +24,24 @@ export class Hud {
 
     const title = scene.add.text(0, 0, 'Cat Island', {
       fontFamily: 'system-ui, -apple-system, sans-serif',
-      fontSize: '34px',
+      fontSize: '28px',
       color: HEX_CREAM
     });
     title.setOrigin(0, 0);
 
     const info = scene.add.text(0, 0, '', {
       fontFamily: 'system-ui, -apple-system, sans-serif',
-      fontSize: '18px',
+      fontSize: '16px',
       color: HEX_CREAM
     });
     info.setAlpha(0.75);
 
-    const hint = scene.add.text(0, 0, 'WASD / 方向键移动，或按住屏幕朝该方向走', {
+    const hint = scene.add.text(0, 0, 'WASD / 方向键移动 · 手机使用左下摇杆', {
       fontFamily: 'system-ui, -apple-system, sans-serif',
-      fontSize: '18px',
+      fontSize: '16px',
       color: HEX_CREAM
     });
-    hint.setOrigin(0.5, 0);
+    hint.setOrigin(0.5, 0.5);
     hint.setAlpha(0.7);
 
     this.title = title;
@@ -66,21 +66,22 @@ export class Hud {
    * 才能换算到设计分辨率坐标系里。
    */
   private layout(): void {
-    const { x: displayScaleX } = this.scene.scale.displayScale;
+    const displayScale = this.scene.scale.displayScale;
+    const scaleToDesign = displayScale.x > 0 ? 1 / displayScale.x : 1;
     const safe = this.platform.getSafeArea();
-    const scaleToDesign = displayScaleX > 0 ? 1 / displayScaleX : 1;
 
     const safeTop = safe.top * scaleToDesign;
     const safeBottom = safe.bottom * scaleToDesign;
-    // 安全区过大时给出下限，避免布局被挤成一团
-    const topInset = Math.min(Math.max(safeTop, 24), DESIGN_HEIGHT * 0.15);
-    const bottomInset = Math.min(Math.max(safeBottom, 24), DESIGN_HEIGHT * 0.15);
+    // 安全区过大时给出上下限，避免布局被挤成一团
+    const topInset = Math.min(Math.max(safeTop, 16), DESIGN_HEIGHT * 0.15);
+    const bottomInset = Math.min(Math.max(safeBottom, 16), DESIGN_HEIGHT * 0.18);
 
-    const padX = 40;
+    const padX = Math.min(Math.max(safe.left * scaleToDesign, 0), DESIGN_WIDTH * 0.1) + 28;
 
     this.title.setPosition(padX, topInset);
-    this.info.setPosition(padX, topInset + 44);
-    this.hint.setPosition(DESIGN_WIDTH / 2, DESIGN_HEIGHT - bottomInset - 40);
+    this.info.setPosition(padX, topInset + 36);
+    // 底部居中，与左下角摇杆保持距离
+    this.hint.setPosition(DESIGN_WIDTH / 2, DESIGN_HEIGHT - bottomInset - 22);
   }
 
   destroy(): void {
