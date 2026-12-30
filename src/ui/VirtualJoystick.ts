@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import type { PlatformAdapter } from '../platform/PlatformAdapter';
 import type { MoveVector } from '../input/InputManager';
-import { DESIGN_HEIGHT, DESIGN_WIDTH, Palette } from '../config/GameConfig';
+import { Palette } from '../config/GameConfig';
 
 /** 底盘半径（设计像素） */
 const BASE_RADIUS = 96;
@@ -13,9 +13,6 @@ const MAX_TRAVEL = BASE_RADIUS - KNOB_RADIUS;
 const DEAD_ZONE = 0.2;
 /** 与屏幕边缘（安全区）之间的距离 */
 const EDGE_PADDING = 20;
-/** 安全区换算后允许的上限，防止极端 inset 把摇杆挤到屏幕中间 */
-const MAX_LEFT_INSET = DESIGN_WIDTH * 0.15;
-const MAX_BOTTOM_INSET = DESIGN_HEIGHT * 0.2;
 
 /**
  * 屏幕左下角的虚拟摇杆。
@@ -150,17 +147,20 @@ export class VirtualJoystick {
   /**
    * 安全区换算：平台给的是 CSS 像素，除以显示缩放才能落到设计分辨率坐标。
    * 旋转屏幕或浏览器工具栏收起时会触发 resize，需要重新摆位。
+   * 设计宽度随屏幕比例变化，因此尺寸一律读运行时的 scale。
    */
   private layout(): void {
-    const displayScaleX = this.scene.scale.displayScale.x;
+    const scale = this.scene.scale;
+    const displayScaleX = scale.displayScale.x;
     const scaleToDesign = displayScaleX > 0 ? 1 / displayScaleX : 1;
     const safe = this.platform.getSafeArea();
 
-    const leftInset = Math.min(Math.max(safe.left * scaleToDesign, 0), MAX_LEFT_INSET);
-    const bottomInset = Math.min(Math.max(safe.bottom * scaleToDesign, 0), MAX_BOTTOM_INSET);
+    // 安全区换算后限制上限，防止极端 inset 把摇杆挤到屏幕中间
+    const leftInset = Math.min(Math.max(safe.left * scaleToDesign, 0), scale.width * 0.15);
+    const bottomInset = Math.min(Math.max(safe.bottom * scaleToDesign, 0), scale.height * 0.2);
 
     this.centerX = leftInset + EDGE_PADDING + BASE_RADIUS;
-    this.centerY = DESIGN_HEIGHT - bottomInset - EDGE_PADDING - BASE_RADIUS;
+    this.centerY = scale.height - bottomInset - EDGE_PADDING - BASE_RADIUS;
 
     this.layer.setPosition(this.centerX, this.centerY);
     this.hitArea.setPosition(this.centerX, this.centerY);

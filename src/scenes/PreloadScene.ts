@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { SceneKeys, Palette, DESIGN_WIDTH, DESIGN_HEIGHT } from '../config/GameConfig';
+import { SceneKeys, Palette } from '../config/GameConfig';
 import { AssetPaths } from '../config/Assets';
 
 /**
@@ -21,18 +21,22 @@ export class PreloadScene extends Phaser.Scene {
       return;
     }
 
-    const barWidth = DESIGN_WIDTH * 0.62;
-    const barHeight = 12;
-    const left = (DESIGN_WIDTH - barWidth) / 2;
-    const centerY = DESIGN_HEIGHT / 2;
+    // 设计宽度随屏幕比例变化，进度条按运行时尺寸居中
+    const designWidth = this.scale.width;
+    const designHeight = this.scale.height;
 
-    this.add.rectangle(DESIGN_WIDTH / 2, centerY, barWidth, barHeight, Palette.ink, 0.25);
+    const barWidth = designWidth * 0.62;
+    const barHeight = 12;
+    const left = (designWidth - barWidth) / 2;
+    const centerY = designHeight / 2;
+
+    this.add.rectangle(designWidth / 2, centerY, barWidth, barHeight, Palette.ink, 0.25);
     const bar = this.add
       .rectangle(left, centerY, 0, barHeight, Palette.cream, 1)
       .setOrigin(0, 0.5);
 
     this.add
-      .text(DESIGN_WIDTH / 2, centerY - 34, '正在加载…', {
+      .text(designWidth / 2, centerY - 34, '正在加载…', {
         fontFamily: 'system-ui, -apple-system, sans-serif',
         fontSize: '22px',
         color: '#fff6e5'

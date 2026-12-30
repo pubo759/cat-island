@@ -18,6 +18,9 @@
       body {
         width: 100%;
         height: 100%;
+        /* 移动端用动态视口高度：地址栏收放时画布跟着变，底部摇杆不会被顶出屏幕。
+           不支持 dvh 的浏览器回退到 100%。 */
+        height: 100dvh;
         overflow: hidden;
         background: #2b3a32;
         /* 禁止移动端长按选择与双击缩放 */
