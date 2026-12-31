@@ -23,7 +23,6 @@
       }
       #atlas {
         width: 100%;
-        max-width: 1152px;
         background: #1f2b24;
         image-rendering: pixelated;
       }
@@ -37,32 +36,35 @@
         font-size: 13px;
         cursor: pointer;
       }
+      pre {
+        margin-top: 16px;
+        padding: 12px;
+        background: #1f2b24;
+        border-radius: 8px;
+        font-size: 12px;
+        overflow: auto;
+      }
     </style>
   </head>
   <body>
     <h1>Cat Atlas Generator</h1>
     <p>
-      4 方向 × (idle 4 帧 + walk 8 帧)，单帧 96×96，行 = 方向，列 = 帧。修改下方绘制参数后刷新即可重新生成。
+      行 = 方向（下/上/左/右），列 = 各状态的帧。单帧 96×96，脚底线 y=80。所有姿势都由同一套参数驱动，
+      保证坐下/趴下/洗脸/伸懒腰/睡觉是真实的不同姿态，而不是拉伸同一张图。
     </p>
-    <canvas id="atlas" width="1152" height="384"></canvas>
+    <canvas id="atlas"></canvas>
     <button id="save">下载 atlas.png</button>
+    <pre id="manifestText"></pre>
 
     <script>
-      /** 单帧尺寸 */
       const FRAME_W = 96;
       const FRAME_H = 96;
-      /** 脚底线在帧内的 y 坐标，与 manifest 的 anchor.y 对应 */
+      /** 脚底线：与 manifest 的 anchor.y = 80/96 对应 */
       const GROUND_Y = 80;
-      /** 整体放大系数：让角色在游戏里的实际大小接近手绘版本的 72×76 */
+      /** 整体放大系数，让角色在游戏里的实际大小接近手绘版本 */
       const DRAW_SCALE = 1.15;
-      /** 图集网格 */
-      const COLS = 12;
-      const ROWS = 4;
-      const DIRS = ['down', 'up', 'left', 'right'];
-      const IDLE_FRAMES = 4;
-      const WALK_FRAMES = 8;
+      const DIRECTIONS = ['down', 'up', 'left', 'right'];
 
-      /** 与 GameConfig.Palette 保持一致的低饱和配色 */
       const C = {
         fur: '#e8a45c',
         furDark: '#d18f4a',
@@ -72,6 +74,127 @@
         nose: '#d98a93',
         white: '#ffffff'
       };
+
+      /** 基准姿势：站立。各状态只覆盖需要变化的字段，未覆盖的沿用这里。 */
+      const BASE_POSE = {
+        bodyCY: -20, // 身体中心相对脚底的 y 偏移
+        bodyRX: 21,
+        bodyRY: 14,
+        headCX: 64, // 侧面时的头部 x
+        headCY: -40,
+        headR: 15,
+        headTilt: 0,
+        hind: 'stand', // stand | tuck | hide
+        front: 'stand', // stand | reach | tuck | hide
+        paw: 0, // 抬爪进度 0~1（洗脸）
+        tail: 'up', // up | low | curl
+        tailSwing: 0,
+        eyes: 'open', // open | closed
+        legSwing: 0
+      };
+
+      function pose(overrides) {
+        return Object.assign({}, BASE_POSE, overrides);
+      }
+
+      /** 行走 8 帧：四腿交替 + 身体起伏 + 尾巴摆动 */
+      function walkFrames() {
+        const frames = [];
+        for (let i = 0; i < 8; i++) {
+          const t = (i / 8) * Math.PI * 2;
+          frames.push(
+            pose({
+              bodyCY: -20 - Math.abs(Math.sin(t)) * 2.2,
+              legSwing: Math.sin(t),
+              tailSwing: Math.sin(t + 0.9) * 0.7
+            })
+          );
+        }
+        return frames;
+      }
+
+      /** 待机 12 帧：缓慢呼吸 + 尾巴摆动，第 8/9 帧眨眼（约每 2.4 秒一次） */
+      function idleFrames() {
+        const frames = [];
+        for (let i = 0; i < 12; i++) {
+          const t = (i / 12) * Math.PI * 2;
+          frames.push(
+            pose({
+              bodyCY: -20 - Math.sin(t) * 0.7,
+              tailSwing: Math.sin(t + 1) * 0.8,
+              eyes: i === 8 || i === 9 ? 'closed' : 'open'
+            })
+          );
+        }
+        return frames;
+      }
+
+      const SIT_POSE = { bodyCY: -16, bodyRY: 13, headCY: -35, hind: 'tuck', tail: 'curl', front: 'support' };
+
+      const STATES = [
+        { name: 'idle', fps: 5, repeat: -1, frames: idleFrames() },
+        { name: 'walk', fps: 12, repeat: -1, frames: walkFrames() },
+        {
+          name: 'sit',
+          fps: 4,
+          repeat: -1,
+          frames: [
+            pose(Object.assign({}, SIT_POSE, { bodyCY: -18, bodyRY: 13.4, headCY: -37 })),
+            pose(Object.assign({}, SIT_POSE, { tailSwing: 0.3 })),
+            pose(Object.assign({}, SIT_POSE, { bodyCY: -15, bodyRY: 12.6, headCY: -33.6, tailSwing: 0.6 })),
+            pose(Object.assign({}, SIT_POSE, { bodyCY: -15.6, tailSwing: 0.2 }))
+          ]
+        },
+        {
+          name: 'lie',
+          fps: 4,
+          repeat: -1,
+          frames: [
+            pose({ bodyCY: -14, bodyRY: 12, headCY: -30, headCX: 60, hind: 'hide', front: 'hide', tail: 'low' }),
+            pose({ bodyCY: -10, bodyRY: 10, headCY: -24, headCX: 60, hind: 'hide', front: 'hide', tail: 'low' }),
+            pose({ bodyCY: -9.4, bodyRY: 9.6, headCY: -22, headCX: 60, hind: 'hide', front: 'hide', tail: 'low' }),
+            pose({ bodyCY: -10, bodyRY: 10, headCY: -23, headCX: 60, hind: 'hide', front: 'hide', tail: 'low', tailSwing: 0.4 })
+          ]
+        },
+        {
+          name: 'groom',
+          fps: 9,
+          repeat: -1,
+          frames: [
+            pose(Object.assign({}, SIT_POSE, { paw: 0.25, headCY: -33, headTilt: -0.08 })),
+            pose(Object.assign({}, SIT_POSE, { paw: 0.85, headCY: -31, headTilt: 0.16, eyes: 'closed' })),
+            pose(Object.assign({}, SIT_POSE, { paw: 1, headCY: -30, headTilt: 0.22, eyes: 'closed' })),
+            pose(Object.assign({}, SIT_POSE, { paw: 0.92, headCY: -31, headTilt: 0.14, eyes: 'closed' })),
+            pose(Object.assign({}, SIT_POSE, { paw: 0.6, headCY: -32, headTilt: 0.04 })),
+            pose(Object.assign({}, SIT_POSE, { paw: 0.2, headCY: -34, headTilt: -0.04 }))
+          ]
+        },
+        {
+          name: 'stretch',
+          fps: 6,
+          repeat: 0,
+          frames: [
+            pose({}),
+            pose({ bodyCY: -17, bodyRX: 22, headCY: -35, front: 'reach', headCX: 66 }),
+            pose({ bodyCY: -14, bodyRX: 23, bodyRY: 12, headCY: -28, headCX: 70, front: 'reach' }),
+            pose({ bodyCY: -13, bodyRX: 23, bodyRY: 11.5, headCY: -26, headCX: 72, front: 'reach', tail: 'up', tailSwing: 0.6 }),
+            pose({ bodyCY: -17, bodyRX: 22, headCY: -34, headCX: 66, front: 'reach' }),
+            pose({ bodyCY: -20, headCY: -39 })
+          ]
+        },
+        {
+          name: 'sleep',
+          fps: 3,
+          repeat: -1,
+          frames: [
+            pose({ bodyCY: -11, bodyRY: 10.5, headCY: -18, headCX: 56, headTilt: 0.34, hind: 'hide', front: 'hide', tail: 'low', eyes: 'closed' }),
+            pose({ bodyCY: -11.8, bodyRY: 11, headCY: -17.4, headCX: 56, headTilt: 0.34, hind: 'hide', front: 'hide', tail: 'low', eyes: 'closed' }),
+            pose({ bodyCY: -12.4, bodyRY: 11.4, headCY: -17, headCX: 56, headTilt: 0.36, hind: 'hide', front: 'hide', tail: 'low', eyes: 'closed', tailSwing: 0.2 })
+          ]
+        }
+      ];
+
+      // ---------- 绘制原语 ----------
 
       const canvas = document.getElementById('atlas');
       const g = canvas.getContext('2d');
@@ -97,7 +220,7 @@
         ctx.fill();
       }
 
-      function line(ctx, points, color, width) {
+      function curve(ctx, points, color, width) {
         ctx.strokeStyle = color;
         ctx.lineWidth = width;
         ctx.lineCap = 'round';
@@ -107,13 +230,11 @@
         ctx.stroke();
       }
 
-      /** 睁眼：眼白高光让表情更活 */
       function openEye(ctx, x, y, r) {
         circle(ctx, x, y, r, C.eye);
         circle(ctx, x + r * 0.3, y - r * 0.3, r * 0.38, C.white);
       }
 
-      /** 闭眼：一条弧线，用于待机时的眨眼 */
       function closedEye(ctx, x, y, r) {
         ctx.strokeStyle = C.eye;
         ctx.lineWidth = 1.8;
@@ -123,152 +244,255 @@
         ctx.stroke();
       }
 
-      /**
-       * 侧面（左/右）。
-       * @param {boolean} walking 行走时腿部前后摆动、身体上下起伏
-       * @param {boolean} mirror 朝左时整体水平镜像
-       */
-      function drawSide(ctx, phase, walking, mirror) {
-        const t = phase * Math.PI * 2;
-        const swing = walking ? Math.sin(t) : 0;
-        const bob = walking ? -Math.abs(Math.sin(t)) * 2.2 : Math.sin(t) * 0.8;
-        const sway = Math.sin(t + 0.9) * 5;
-        const f = GROUND_Y + bob;
-
+      /** 侧面头部：基准坐标以头心为原点，便于整体倾斜 */
+      function sideHead(ctx, p) {
         ctx.save();
-        if (mirror) {
-          ctx.translate(FRAME_W, 0);
-          ctx.scale(-1, 1);
-        }
-
-        // 尾巴（在身体后面）
-        line(ctx, [[30, f - 18], [14, f - 30 + sway], [16, f - 46]], C.furDark, 7);
-
-        // 后腿
-        ellipse(ctx, 39 - swing * 3, f - 9, 7, 9, C.furDeep);
-        // 身体
-        ellipse(ctx, 48, f - 20, 21, 14, C.fur);
-        // 前腿
-        ellipse(ctx, 58 + swing * 3, f - 9, 7, 9, C.fur);
-
-        // 耳朵（先画，再让头部盖住根部）
-        const hx = 66;
-        const hy = f - 40;
-        triangle(ctx, [[hx - 14, hy - 4], [hx - 12, hy - 20], [hx - 2, hy - 10]], C.fur);
-        triangle(ctx, [[hx - 2, hy - 8], [hx + 4, hy - 21], [hx + 11, hy - 7]], C.fur);
-        triangle(ctx, [[hx - 11, hy - 7], [hx - 10, hy - 16], [hx - 4, hy - 10]], C.earInner);
-
-        // 头
-        circle(ctx, hx, hy, 15, C.fur);
-        // 眼睛与鼻子
-        openEye(ctx, hx + 7, hy - 2, 2.6);
-        triangle(ctx, [[hx + 12, hy + 3], [hx + 17, hy + 3], [hx + 14.5, hy + 6]], C.nose);
-
+        ctx.translate(p.headCX, GROUND_Y + p.headCY);
+        ctx.rotate(p.headTilt);
+        triangle(ctx, [[-14, -4], [-16, -20], [-4, -10]], C.fur);
+        triangle(ctx, [[-2, -8], [2, -21], [9, -7]], C.fur);
+        triangle(ctx, [[-11, -7], [-10, -16], [-4, -10]], C.earInner);
+        circle(ctx, 0, 0, p.headR, C.fur);
+        if (p.eyes === 'closed') closedEye(ctx, 7, -2, 2.6);
+        else openEye(ctx, 7, -2, 2.6);
+        triangle(ctx, [[12, 3], [17, 3], [14.5, 6]], C.nose);
         ctx.restore();
       }
 
-      /** 正面（朝镜头）。 */
-      function drawFront(ctx, phase, walking, blink) {
-        const t = phase * Math.PI * 2;
-        const swing = walking ? Math.sin(t) : 0;
-        const bob = walking ? -Math.abs(Math.sin(t)) * 2.2 : Math.sin(t) * 0.8;
-        const sway = Math.sin(t + 0.9) * 4;
-        const f = GROUND_Y + bob;
-
-        // 尾巴从身体右侧探出
-        line(ctx, [[68, f - 18], [82 + sway, f - 24], [80, f - 40]], C.furDark, 7);
-
-        // 后腿
-        ellipse(ctx, 38, f - 7, 8, 7.5, C.furDeep);
-        ellipse(ctx, 58, f - 7, 8, 7.5, C.furDeep);
-        // 身体
-        ellipse(ctx, 48, f - 19, 22, 14, C.fur);
-        // 前爪
-        ellipse(ctx, 41 - swing * 2, f - 5, 7, 6, C.fur);
-        ellipse(ctx, 55 + swing * 2, f - 5, 7, 6, C.fur);
-
-        // 耳朵
-        const hy = f - 40;
-        triangle(ctx, [[32, hy - 5], [30, hy - 22], [45, hy - 11]], C.fur);
-        triangle(ctx, [[64, hy - 5], [66, hy - 22], [51, hy - 11]], C.fur);
-        triangle(ctx, [[35, hy - 9], [34, hy - 18], [42, hy - 12]], C.earInner);
-        triangle(ctx, [[61, hy - 9], [62, hy - 18], [54, hy - 12]], C.earInner);
-
-        // 头
-        circle(ctx, 48, hy, 16.5, C.fur);
-        // 眼睛
-        if (blink) {
-          closedEye(ctx, 42, hy - 1, 3);
-          closedEye(ctx, 54, hy - 1, 3);
+      /** 正面头部（面朝镜头） */
+      function frontHead(ctx, p) {
+        const hy = GROUND_Y + p.headCY;
+        ctx.save();
+        ctx.translate(48, hy);
+        ctx.rotate(p.headTilt * 0.4);
+        triangle(ctx, [[-16, -5], [-18, -22], [-3, -11]], C.fur);
+        triangle(ctx, [[16, -5], [18, -22], [3, -11]], C.fur);
+        triangle(ctx, [[-13, -9], [-14, -18], [-6, -12]], C.earInner);
+        triangle(ctx, [[13, -9], [14, -18], [6, -12]], C.earInner);
+        circle(ctx, 0, 0, 16.5, C.fur);
+        if (p.eyes === 'closed') {
+          closedEye(ctx, -6, -1, 3);
+          closedEye(ctx, 6, -1, 3);
         } else {
-          openEye(ctx, 42, hy - 1, 3);
-          openEye(ctx, 54, hy - 1, 3);
+          openEye(ctx, -6, -1, 3);
+          openEye(ctx, 6, -1, 3);
         }
-        // 鼻子
-        triangle(ctx, [[45.5, hy + 7], [50.5, hy + 7], [48, hy + 10]], C.nose);
-      }
-
-      /** 背面（背对镜头）：无面部，尾巴竖起。 */
-      function drawBack(ctx, phase, walking) {
-        const t = phase * Math.PI * 2;
-        const bob = walking ? -Math.abs(Math.sin(t)) * 2.2 : Math.sin(t) * 0.8;
-        const sway = Math.sin(t) * 4;
-        const f = GROUND_Y + bob;
-
-        // 尾巴从身体右侧翘起，画在最底层，避免盖住头部
-        line(ctx, [[54, f - 10], [74 + sway, f - 24], [76 + sway, f - 46]], C.furDark, 7);
-
-        // 后腿
-        ellipse(ctx, 38, f - 7, 8, 7.5, C.furDeep);
-        ellipse(ctx, 58, f - 7, 8, 7.5, C.furDeep);
-        // 身体
-        ellipse(ctx, 48, f - 19, 22, 14, C.fur);
-
-        // 耳朵（背面看到的是耳朵外侧：与头部同色，只用深色内缘勾出轮廓）
-        const hy = f - 40;
-        triangle(ctx, [[32, hy - 5], [30, hy - 22], [45, hy - 11]], C.fur);
-        triangle(ctx, [[64, hy - 5], [66, hy - 22], [51, hy - 11]], C.fur);
-        triangle(ctx, [[34, hy - 8], [34, hy - 17], [42, hy - 11]], C.furDeep);
-        triangle(ctx, [[62, hy - 8], [62, hy - 17], [54, hy - 11]], C.furDeep);
-
-        // 头
-        circle(ctx, 48, hy, 16.5, C.fur);
-      }
-
-      /** 渲染单个格子 */
-      function renderCell(ctx, dir, state, index) {
-        const row = DIRS.indexOf(dir);
-        const col = state === 'idle' ? index : IDLE_FRAMES + index;
-        const total = state === 'idle' ? IDLE_FRAMES : WALK_FRAMES;
-        const walking = state === 'walk';
-        const blink = state === 'idle' && index === 2;
-
-        ctx.save();
-        ctx.translate(col * FRAME_W, row * FRAME_H);
-        ctx.beginPath();
-        ctx.rect(0, 0, FRAME_W, FRAME_H);
-        ctx.clip();
-        // 以脚底为基准放大，保证锚点位置不受缩放影响
-        ctx.translate(48, GROUND_Y);
-        ctx.scale(DRAW_SCALE, DRAW_SCALE);
-        ctx.translate(-48, -GROUND_Y);
-
-        if (dir === 'down') drawFront(ctx, index / total, walking, blink);
-        else if (dir === 'up') drawBack(ctx, index / total, walking);
-        else drawSide(ctx, index / total, walking, dir === 'left');
-
+        triangle(ctx, [[-2.5, 7], [2.5, 7], [0, 10]], C.nose);
         ctx.restore();
+      }
+
+      /** 背面头部 */
+      function backHead(ctx, p) {
+        const hy = GROUND_Y + p.headCY;
+        ctx.save();
+        ctx.translate(48, hy);
+        ctx.rotate(p.headTilt * 0.3);
+        triangle(ctx, [[-16, -5], [-18, -22], [-3, -11]], C.fur);
+        triangle(ctx, [[16, -5], [18, -22], [3, -11]], C.fur);
+        triangle(ctx, [[-14, -8], [-14, -17], [-6, -11]], C.furDeep);
+        triangle(ctx, [[14, -8], [14, -17], [6, -11]], C.furDeep);
+        circle(ctx, 0, 0, 16.5, C.fur);
+        ctx.restore();
+      }
+
+      /** 侧面尾巴 */
+      function sideTail(ctx, p) {
+        const f = GROUND_Y;
+        const baseX = 30;
+        const baseY = f + p.bodyCY + 6;
+        const sw = p.tailSwing * 6;
+        if (p.tail === 'up') {
+          curve(ctx, [[baseX, baseY], [13, baseY - 10 + sw], [17, baseY - 28]], C.furDark, 7);
+        } else if (p.tail === 'low') {
+          curve(ctx, [[baseX, baseY + 6], [14, f - 4 + sw * 0.4], [8, f - 3]], C.furDark, 7);
+        } else {
+          // curl：坐姿时尾巴绕到身前贴地
+          curve(ctx, [[baseX, baseY + 8], [12, f - 2 + sw * 0.4], [22, f - 2]], C.furDark, 7);
+        }
+      }
+
+      /** 正面/背面尾巴 */
+      function frontTail(ctx, p) {
+        const f = GROUND_Y;
+        const baseY = f + p.bodyCY + 4;
+        const sw = p.tailSwing * 4;
+        if (p.tail === 'up') {
+          curve(ctx, [[66, baseY], [82 + sw, baseY - 14], [78, baseY - 30]], C.furDark, 7);
+        } else {
+          curve(ctx, [[66, baseY + 6], [82 + sw, f - 5], [72, f - 3]], C.furDark, 7);
+        }
+      }
+
+      // ---------- 三视图 ----------
+
+      function drawSide(ctx, p) {
+        const f = GROUND_Y;
+        const bodyY = f + p.bodyCY;
+
+        sideTail(ctx, p);
+
+        if (p.hind === 'stand') ellipse(ctx, 39 - p.legSwing * 3, f - 9, 7, 9, C.furDeep);
+        else if (p.hind === 'tuck') ellipse(ctx, 35, f - 10, 12, 9, C.furDeep);
+
+        ellipse(ctx, 48, bodyY, p.bodyRX, p.bodyRY, C.fur);
+
+        if (p.front === 'stand') ellipse(ctx, 58 + p.legSwing * 3, f - 9, 7, 9, C.fur);
+        else if (p.front === 'support') {
+          // 坐姿：前腿垂直支撑，画在身体之上才不会被压住
+          curve(ctx, [[57, bodyY + 6], [60, f - 10], [60, f - 4]], C.fur, 11);
+          ellipse(ctx, 61, f - 3, 7, 4, C.furDark);
+        } else if (p.front === 'reach') ellipse(ctx, 68, f - 5, 10, 5, C.fur);
+        else if (p.front === 'tuck') ellipse(ctx, 58, f - 5, 8, 5, C.fur);
+        else if (p.front === 'hide') ellipse(ctx, 60, f - 4, 8, 4, C.furDark);
+
+        if (p.hind === 'hide') ellipse(ctx, 34, f - 4, 9, 4, C.furDeep);
+
+        sideHead(ctx, p);
+
+        // 抬爪洗脸：深色描边让爪子在脸上也能看清
+        if (p.paw > 0) {
+          const pawX = p.headCX + 5;
+          const pawY = f + p.headCY + 16 - p.paw * 3;
+          const arm = [[54, bodyY + 2], [pawX - 4, pawY + 6], [pawX, pawY]];
+          curve(ctx, arm, C.furDeep, 9);
+          curve(ctx, arm, C.fur, 6);
+          ctx.beginPath();
+          ctx.ellipse(pawX, pawY, 6.5, 6, 0, 0, Math.PI * 2);
+          ctx.fillStyle = C.fur;
+          ctx.fill();
+          ctx.strokeStyle = C.furDeep;
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
+      }
+
+      function drawFront(ctx, p) {
+        const f = GROUND_Y;
+        const bodyY = f + p.bodyCY;
+
+        frontTail(ctx, p);
+
+        if (p.hind !== 'hide') {
+          ellipse(ctx, 38, f - 7, 8, 7.5, C.furDeep);
+          ellipse(ctx, 58, f - 7, 8, 7.5, C.furDeep);
+        }
+        ellipse(ctx, 48, bodyY, p.bodyRX + 1, p.bodyRY, C.fur);
+
+        if (p.front !== 'hide') {
+          // 正面看不到前伸的腿，前伸与站立都用前爪表示
+          ellipse(ctx, 41 - p.legSwing * 2, f - 5, 7, 6, C.fur);
+          ellipse(ctx, 55 + p.legSwing * 2, f - 5, 7, 6, C.fur);
+        } else {
+          ellipse(ctx, 41, f - 4, 7, 4, C.furDark);
+          ellipse(ctx, 55, f - 4, 7, 4, C.furDark);
+        }
+
+        frontHead(ctx, p);
+
+        if (p.paw > 0) {
+          const pawY = f + p.headCY + 16 - p.paw * 3;
+          const arm = [[38, bodyY + 2], [42, pawY + 6], [46, pawY]];
+          curve(ctx, arm, C.furDeep, 9);
+          curve(ctx, arm, C.fur, 6);
+          ctx.beginPath();
+          ctx.ellipse(46, pawY, 6.5, 6, 0, 0, Math.PI * 2);
+          ctx.fillStyle = C.fur;
+          ctx.fill();
+          ctx.strokeStyle = C.furDeep;
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
+      }
+
+      function drawBack(ctx, p) {
+        const f = GROUND_Y;
+        const bodyY = f + p.bodyCY;
+
+        frontTail(ctx, p);
+
+        if (p.hind !== 'hide') {
+          ellipse(ctx, 38, f - 7, 8, 7.5, C.furDeep);
+          ellipse(ctx, 58, f - 7, 8, 7.5, C.furDeep);
+        }
+        ellipse(ctx, 48, bodyY, p.bodyRX + 1, p.bodyRY, C.fur);
+
+        backHead(ctx, p);
+      }
+
+      // ---------- 图集拼装 ----------
+
+      let columnOffset = 0;
+      const animations = {};
+      for (const state of STATES) {
+        animations[state.name] = {
+          start: columnOffset,
+          count: state.frames.length,
+          frameRate: state.fps,
+          repeat: state.repeat
+        };
+        columnOffset += state.frames.length;
+      }
+
+      const COLUMNS = columnOffset;
+      canvas.width = COLUMNS * FRAME_W;
+      canvas.height = DIRECTIONS.length * FRAME_H;
+
+      function renderCell(dir, frameIndex, p) {
+        const row = DIRECTIONS.indexOf(dir);
+        g.save();
+        g.translate(frameIndex * FRAME_W, row * FRAME_H);
+        g.beginPath();
+        g.rect(0, 0, FRAME_W, FRAME_H);
+        g.clip();
+        // 以脚底为基准缩放，锚点位置不受影响
+        g.translate(48, GROUND_Y);
+        g.scale(DRAW_SCALE, DRAW_SCALE);
+        g.translate(-48, -GROUND_Y);
+
+        if (dir === 'down') drawFront(g, p);
+        else if (dir === 'up') drawBack(g, p);
+        else {
+          if (dir === 'left') {
+            g.save();
+            g.translate(FRAME_W, 0);
+            g.scale(-1, 1);
+            drawSide(g, p);
+            g.restore();
+          } else {
+            drawSide(g, p);
+          }
+        }
+        g.restore();
       }
 
       function renderAll() {
         g.clearRect(0, 0, canvas.width, canvas.height);
-        for (let row = 0; row < DIRS.length; row++) {
-          for (let i = 0; i < IDLE_FRAMES; i++) renderCell(g, DIRS[row], 'idle', i);
-          for (let i = 0; i < WALK_FRAMES; i++) renderCell(g, DIRS[row], 'walk', i);
+        for (const dir of DIRECTIONS) {
+          for (const state of STATES) {
+            const start = animations[state.name].start;
+            state.frames.forEach((p, i) => renderCell(dir, start + i, p));
+          }
         }
       }
 
       renderAll();
+
+      // ---------- manifest ----------
+
+      const manifest = {
+        id: 'default',
+        version: 2,
+        image: 'atlas.png',
+        frame: { width: FRAME_W, height: FRAME_H, columns: COLUMNS, rows: DIRECTIONS.length },
+        anchor: { x: 0.5, y: Number((GROUND_Y / FRAME_H).toFixed(4)) },
+        footprint: { x: 21.6, y: 22.8 },
+        scale: 1,
+        directions: DIRECTIONS,
+        animations
+      };
+
+      document.getElementById('manifestText').textContent = JSON.stringify(manifest, null, 2);
+      window.__manifest = manifest;
 
       document.getElementById('save').addEventListener('click', () => {
         const link = document.createElement('a');

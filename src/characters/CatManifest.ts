@@ -1,12 +1,6 @@
 import Phaser from 'phaser';
 import { CatAssets } from '../config/Assets';
-
-/** 角色朝向。顺序必须与 manifest.directions 一致，行号即索引。 */
-export type CatDirection = 'down' | 'up' | 'left' | 'right';
-
-/** 角色动作状态。第一版只有待机与行走，坐下/睡觉等后续按需扩展。 */
-export const CAT_STATES = ['idle', 'walk'] as const;
-export type CatState = (typeof CAT_STATES)[number];
+import { CAT_DIRECTIONS, CAT_STATES, type CatDirection, type CatState } from './CatState';
 
 export interface CatAnimationSpec {
   /** 该动画在一条方向行内的起始列 */
@@ -70,8 +64,6 @@ function isAnimationSpec(value: unknown): value is CatAnimationSpec {
   );
 }
 
-const KNOWN_DIRECTIONS: readonly CatDirection[] = ['down', 'up', 'left', 'right'];
-
 /**
  * 校验并解析 manifest。
  * manifest 属于外部数据（由烘焙工具产出），字段不合法时返回 null，
@@ -99,7 +91,7 @@ export function parseCatManifest(raw: unknown): CatManifest | null {
   }
 
   const directions = data.directions.filter(
-    (dir): dir is CatDirection => typeof dir === 'string' && KNOWN_DIRECTIONS.includes(dir as CatDirection)
+    (dir): dir is CatDirection => typeof dir === 'string' && (CAT_DIRECTIONS as readonly string[]).includes(dir)
   );
   if (directions.length !== data.directions.length || directions.length === 0) return null;
 

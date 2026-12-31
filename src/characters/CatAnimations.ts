@@ -1,9 +1,10 @@
 import Phaser from 'phaser';
 import { TextureKeys } from '../config/Assets';
-import { CAT_STATES, type CatDirection, type CatManifest } from './CatManifest';
+import { CAT_STATES, type CatDirection, type CatState } from './CatState';
+import type { CatManifest } from './CatManifest';
 
 /** 动画键统一由状态与方向拼出，避免散落的字符串字面量 */
-export function catAnimKey(state: (typeof CAT_STATES)[number], direction: CatDirection): string {
+export function catAnimKey(state: CatState, direction: CatDirection): string {
   return `cat.${state}.${direction}`;
 }
 

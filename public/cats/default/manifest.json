@@ -1,11 +1,11 @@
 {
   "id": "default",
-  "version": 1,
+  "version": 2,
   "image": "atlas.png",
   "frame": {
     "width": 96,
     "height": 96,
-    "columns": 12,
+    "columns": 43,
     "rows": 4
   },
   "anchor": {
@@ -17,9 +17,54 @@
     "y": 22.8
   },
   "scale": 1,
-  "directions": ["down", "up", "left", "right"],
+  "directions": [
+    "down",
+    "up",
+    "left",
+    "right"
+  ],
   "animations": {
-    "idle": { "start": 0, "count": 4, "frameRate": 6, "repeat": -1 },
-    "walk": { "start": 4, "count": 8, "frameRate": 12, "repeat": -1 }
+    "idle": {
+      "start": 0,
+      "count": 12,
+      "frameRate": 5,
+      "repeat": -1
+    },
+    "walk": {
+      "start": 12,
+      "count": 8,
+      "frameRate": 12,
+      "repeat": -1
+    },
+    "sit": {
+      "start": 20,
+      "count": 4,
+      "frameRate": 4,
+      "repeat": -1
+    },
+    "lie": {
+      "start": 24,
+      "count": 4,
+      "frameRate": 4,
+      "repeat": -1
+    },
+    "groom": {
+      "start": 28,
+      "count": 6,
+      "frameRate": 9,
+      "repeat": -1
+    },
+    "stretch": {
+      "start": 34,
+      "count": 6,
+      "frameRate": 6,
+      "repeat": 0
+    },
+    "sleep": {
+      "start": 40,
+      "count": 3,
+      "frameRate": 3,
+      "repeat": -1
+    }
   }
 }

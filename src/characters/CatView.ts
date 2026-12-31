@@ -1,7 +1,6 @@
 import Phaser from 'phaser';
 import { TextureKeys } from '../config/Assets';
-import { catAnimKey } from './CatAnimations';
-import type { CatDirection, CatManifest, CatState } from './CatManifest';
+import type { CatManifest } from './CatManifest';
 import type { CatPose } from './CatModel';
 
 /** 角色包缺失时的兜底原点，与早期手绘版本保持一致 */
@@ -12,29 +11,17 @@ const FALLBACK_FOOTPRINT_RATIO = 0.3;
 /**
  * 猫咪渲染层。
  *
- * 只负责"长什么样"：图集帧、方向行、动画播放、深度排序。
- * 不读取输入、不计算位置，姿态一律由 CatModel 给出。
- *
- * 帧动画来自角色包（public/cats/<id>/），换绑定或换角色只需替换素材包；
- * 素材包不可用时会退回 BootScene 生成的占位纹理，游戏仍可运行。
+ * 只负责"长什么样"：图集帧、锚点、深度排序。
+ * 不读取输入、不计算位置、不决定该播哪个动作——那些属于 CatModel 与动作状态机。
+ * 这样动画的播放权只在一个地方，不会出现两处同时驱动同一具身体。
  */
 export class CatView {
   readonly sprite: Phaser.GameObjects.Sprite;
 
   private readonly manifest: CatManifest | null;
-  /** 当前播放的状态与方向，用于避免每帧重复调用 play() */
-  private state: CatState | null = null;
-  private direction: CatDirection;
 
-  constructor(
-    scene: Phaser.Scene,
-    x: number,
-    y: number,
-    direction: CatDirection,
-    manifest: CatManifest | null
-  ) {
+  constructor(scene: Phaser.Scene, x: number, y: number, manifest: CatManifest | null) {
     this.manifest = manifest;
-    this.direction = direction;
 
     if (manifest) {
       this.sprite = scene.add.sprite(x, y, TextureKeys.CAT_ATLAS, 0);
@@ -46,7 +33,8 @@ export class CatView {
       this.sprite.setOrigin(0.5, FALLBACK_ORIGIN_Y);
     }
 
-    this.syncDepth();
+    // 出生朝向只影响深度排序，动画由状态机在构造后立刻播放
+    this.sprite.setDepth(y);
   }
 
   /** 脚印半宽/半高（世界像素），供移动逻辑留出边界余量 */
@@ -58,24 +46,20 @@ export class CatView {
     };
   }
 
-  /** 位置与绘制顺序同步。朝向由 setMotion 处理，不在这里翻转贴图。 */
+  /** 位置与绘制顺序同步 */
   sync(pose: CatPose): void {
     this.sprite.setPosition(pose.x, pose.y);
     this.syncDepth();
   }
 
   /**
-   * 按移动状态切换动画。
-   * 状态没变化时直接返回，否则每帧调用 play() 会让动画卡在第一帧。
+   * 播放指定动画。
+   * 第二个参数为 true：同一动画正在播放时不重头开始，
+   * 因此状态机可以放心地每帧调用，不会把动画卡在第一帧。
    */
-  setMotion(moving: boolean, direction: CatDirection): void {
-    const state: CatState = moving ? 'walk' : 'idle';
-    if (this.state === state && this.direction === direction) return;
-
-    this.state = state;
-    this.direction = direction;
-
-    if (this.manifest) this.sprite.play(catAnimKey(state, direction), true);
+  play(animKey: string): void {
+    if (!this.manifest) return;
+    this.sprite.play(animKey, true);
   }
 
   /** 俯视角常用做法：按 y 值决定绘制顺序，实现前后遮挡 */

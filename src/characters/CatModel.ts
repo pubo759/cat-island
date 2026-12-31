@@ -1,5 +1,5 @@
 import { CAT_SPEED } from '../config/GameConfig';
-import type { CatDirection } from './CatManifest';
+import type { CatDirection } from './CatState';
 
 /** 世界边界。只取四个边值，因此 Phaser.Geom.Rectangle 可直接传入。 */
 export interface CatBounds {
