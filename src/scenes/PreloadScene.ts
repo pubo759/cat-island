@@ -1,16 +1,15 @@
 import Phaser from 'phaser';
 import { SceneKeys, Palette } from '../config/GameConfig';
-import { AssetPaths, CatAssets, TextureKeys } from '../config/Assets';
-import { readCatManifest } from '../characters/CatManifest';
+import { AssetPaths } from '../config/Assets';
+import { CAT_STATES } from '../characters/CatState';
+import { listCatPacks } from '../characters/pack/CatPack';
+import { preloadCatPack, resolveActionUrl } from '../characters/pack/CatPackLoader';
 
 /**
  * 预加载场景。
  *
- * 两件事：
- * 1. 按 BootScene 取到的角色包 manifest 切图集（帧规格完全由数据决定）
- * 2. 加载 AssetPaths 里登记的其他散图
- *
- * 两者都没有时直接进主场景，不显示空进度条。
+ * 只做一件事：把角色包里"确实存在"的动作图集排进加载队列。
+ * 素材缺失的动作会被跳过，游戏照常启动；没有任何外部资源时不走进度条。
  */
 export class PreloadScene extends Phaser.Scene {
   constructor() {
@@ -18,10 +17,13 @@ export class PreloadScene extends Phaser.Scene {
   }
 
   preload(): void {
-    const manifest = readCatManifest(this);
+    const packs = listCatPacks();
+    const hasPackSheets = packs.some((pack) =>
+      CAT_STATES.some((state) => resolveActionUrl(pack, state) !== null)
+    );
     const entries = Object.entries(AssetPaths);
 
-    if (!manifest && entries.length === 0) {
+    if (!hasPackSheets && entries.length === 0) {
       // 没有任何外部资源，不走进度条，避免出现一闪而过的空框
       return;
     }
@@ -52,14 +54,7 @@ export class PreloadScene extends Phaser.Scene {
       bar.width = barWidth * value;
     });
 
-    if (manifest) {
-      // 图集与 manifest 同目录，目录名由 manifestPath 推导，避免两处各写一遍
-      const dir = CatAssets.manifestPath.slice(0, CatAssets.manifestPath.lastIndexOf('/') + 1);
-      this.load.spritesheet(TextureKeys.CAT_ATLAS, dir + manifest.image, {
-        frameWidth: manifest.frame.width,
-        frameHeight: manifest.frame.height
-      });
-    }
+    packs.forEach((pack) => preloadCatPack(this, pack));
 
     entries.forEach(([key, path]) => {
       this.load.image(key, path);

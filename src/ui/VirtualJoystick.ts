@@ -72,9 +72,11 @@ export class VirtualJoystick {
   }
 
   /** 按下：摇杆出现在手指位置，圆帽先回中心 */
-  private onPress(pointer: Phaser.Input.Pointer): void {
+  private onPress(pointer: Phaser.Input.Pointer, currentlyOver: Phaser.GameObjects.GameObject[]): void {
     // 已被其它手指占用时不响应
     if (this.activePointerId !== null) return;
+    // 手指落在 UI（调试面板等可交互元素）上：不生成摇杆，避免点按钮时角色乱走
+    if (currentlyOver.length > 0) return;
 
     this.activePointerId = pointer.id;
     this.centerX = pointer.x;

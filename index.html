@@ -35,6 +35,10 @@
       }
       #game-root canvas {
         display: block;
+        /* 像素美术：画布按 FIT 被 CSS 放大时用最近邻，避免整幅画面被插值糊掉。
+           先写 Firefox 的写法，再写标准写法，后者被支持时生效。 */
+        image-rendering: crisp-edges;
+        image-rendering: pixelated;
       }
       /*
        * 竖屏旋转提示。

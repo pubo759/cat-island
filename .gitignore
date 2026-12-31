@@ -6,3 +6,6 @@ dist-ssr/
 .vscode/*
 !.vscode/extensions.json
 *.log
+
+# 旧素材备份，只在本地保留，不进仓库也不参与构建
+assets/_legacy/

@@ -1,40 +1,15 @@
-import Phaser from 'phaser';
-import { TextureKeys } from '../config/Assets';
-import { CAT_STATES, type CatDirection, type CatState } from './CatState';
-import type { CatManifest } from './CatManifest';
-
-/** 动画键统一由状态与方向拼出，避免散落的字符串字面量 */
-export function catAnimKey(state: CatState, direction: CatDirection): string {
-  return `cat.${state}.${direction}`;
-}
+import type { CatState } from './CatState';
 
 /**
- * 按 manifest 批量注册动画。
+ * 纹理键与动画键。
  *
- * 帧号 = 方向行号 × 每行列数 + 动画起始列 + 帧序号，
- * 因此图集布局完全由数据描述，换角色不需要改代码。
- * 已存在的键直接跳过，场景重建时不会重复创建。
+ * 都带上角色包 id 作为命名空间：多只猫同时存在时，各自的图集与动画互不覆盖，
+ * 新增角色不需要改这里的任何代码。
  */
-export function registerCatAnimations(scene: Phaser.Scene, manifest: CatManifest): void {
-  const { columns, rows } = manifest.frame;
+export function catTextureKey(packId: string, state: CatState): string {
+  return `cat.${packId}.${state}`;
+}
 
-  manifest.directions.forEach((direction, row) => {
-    if (row >= rows) {
-      console.warn(`[cat] manifest.directions 超出图集行数，忽略 ${direction}`);
-      return;
-    }
-
-    CAT_STATES.forEach((state) => {
-      const spec = manifest.animations[state];
-      const key = catAnimKey(state, direction);
-      if (scene.anims.exists(key)) return;
-
-      const frames: Phaser.Types.Animations.AnimationFrame[] = [];
-      for (let i = 0; i < spec.count; i++) {
-        frames.push({ key: TextureKeys.CAT_ATLAS, frame: row * columns + spec.start + i });
-      }
-
-      scene.anims.create({ key, frames, frameRate: spec.frameRate, repeat: spec.repeat });
-    });
-  });
+export function catAnimKey(packId: string, state: CatState): string {
+  return `cat.${packId}.${state}.anim`;
 }

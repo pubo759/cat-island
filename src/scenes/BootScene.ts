@@ -1,28 +1,20 @@
 import Phaser from 'phaser';
 import { SceneKeys, Palette } from '../config/GameConfig';
-import { CatAssets, TextureKeys } from '../config/Assets';
+import { TextureKeys } from '../config/Assets';
 
 /** 草地瓦片边长，贴图可平铺无缝 */
 const GRASS_TILE = 64;
 
 /**
- * 启动场景：在本阶段承担"资源生成"的职责。
+ * 启动场景：生成地图与占位纹理。
  *
- * 因为不允许一次性产出大量美术资源，所有纹理都用 Graphics 代码画出来，
- * 再 generateTexture 固化成纹理。相比每帧执行 Graphics 绘制指令，
- * 预生成纹理的渲染开销低得多，对低配设备更友好。
+ * 地图纹理与占位猫都用 Graphics 代码画出来再 generateTexture 固化成纹理。
+ * 相比每帧执行 Graphics 绘制指令，预生成纹理的渲染开销低得多，对低配设备更友好。
+ * 角色动作图集由 PreloadScene 负责加载。
  */
 export class BootScene extends Phaser.Scene {
   constructor() {
     super(SceneKeys.BOOT);
-  }
-
-  /**
-   * 先取角色包清单。
-   * PreloadScene 需要按 manifest 里的帧规格去切图集，所以这一步必须在它之前完成。
-   */
-  preload(): void {
-    this.load.json(CatAssets.manifestKey, CatAssets.manifestPath);
   }
 
   create(): void {
